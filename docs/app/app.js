@@ -3647,7 +3647,27 @@ function recSegAddChunk(chunk) {
     updateRecBtn();
   } catch (e) { /* a bad chunk must never break playback */ }
 }
+// While recording, hls.js must not switch quality: each quality has its
+// own resolution/codec setup, and a .ts that mixes two decodes as green
+// or half-green pictures. The level is pinned at record start and
+// handed back to automatic quality when the recording ends.
+let recPinnedHls = null;
+function recPinLevel(h) {
+  try {
+    if (!h || !h.levels || h.levels.length < 2 || !h.autoLevelEnabled) return;
+    const cur = (typeof h.currentLevel === 'number' && h.currentLevel >= 0) ? h.currentLevel : h.loadLevel;
+    if (typeof cur !== 'number' || cur < 0) return;
+    h.loadLevel = cur;
+    recPinnedHls = h;
+  } catch (e) { /* playback must never break */ }
+}
+function recUnpinLevel() {
+  if (!recPinnedHls) return;
+  try { recPinnedHls.loadLevel = -1; } catch (e) { /* instance already destroyed */ }
+  recPinnedHls = null;
+}
 function recDetachFrag() {
+  recUnpinLevel();
   // Detach the FRAG_LOADED listener (if any) so later playback is
   // unaffected. Also stops the v4 release ticker and discards the
   // pending queue: unreleased fragments were never shown to the user,
@@ -4180,6 +4200,7 @@ async function startSegmentRecording(url) {
   if (fragHls) {
     recFragHls = fragHls;
     recFragMode = true;
+    recPinLevel(fragHls);
     recFragHandler = (_event, data) => {
       try {
         if (!recSegActive || !recFragMode || seq !== recSegSeq) return;

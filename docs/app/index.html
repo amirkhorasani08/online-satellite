@@ -28,6 +28,18 @@
     // hangs while the larger scripts below download; show any startup
     // error on screen instead of a blank page.
     try { window.Telegram && Telegram.WebApp && Telegram.WebApp.ready(); } catch (e) {}
+    setTimeout(function () {
+      if (window.__osBoot) return;
+      try {
+        var want = ['telegram-web-app.js','hls.min.js','data.js','theme.js','mp4-muxer.js','rec-mp4.js','app.js','styles.css','themes.css'];
+        var got = (performance.getEntriesByType('resource') || []).map(function (r) { return r.name.split('/').pop().split('?')[0] + ' ' + Math.round(r.duration) + 'ms'; });
+        var miss = want.filter(function (w) { return !got.some(function (g) { return g.indexOf(w + ' ') === 0; }); });
+        var d = document.createElement('div');
+        d.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:99999;background:#333;color:#ff0;font:12px monospace;padding:8px;border-radius:8px;direction:ltr;white-space:pre-wrap';
+        d.textContent = 'Not started after 12s\nmissing: ' + (miss.join(', ') || 'none') + '\nloaded: ' + got.join(', ') + '\nTG: ' + !!(window.Telegram && Telegram.WebApp) + ' initData: ' + (window.Telegram && Telegram.WebApp ? Telegram.WebApp.initData.length : -1) + ' ' + location.href.slice(0, 80);
+        (document.body || document.documentElement).appendChild(d);
+      } catch (x) {}
+    }, 12000);
     window.addEventListener('error', function (e) {
       try {
         var d = document.getElementById('boot-error') || document.createElement('div');
@@ -185,7 +197,7 @@
   <script src="mp4-muxer.js?v=39"></script>
   <script src="rec-mp4.js?v=39"></script>
   <script>window.OSTheme && OSTheme.mount('menu');</script>
-  <script src="app.js?v=42"></script>
+  <script src="app.js?v=43"></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').catch(function () {});

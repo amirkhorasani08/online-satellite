@@ -364,7 +364,7 @@ export function t(key, lang) {
 export const MINI_APP_URL = 'https://amirkhorasani08.github.io/online-satellite/app/';
 // Bumped with app.js ?v= so the Open button's URL changes on each
 // release and Telegram's WebView can't serve a stale cached page.
-export const MINI_APP_VERSION = '43';
+export const MINI_APP_VERSION = '44';
 
 // The language picker: one button per language, in its own name.
 export function languagePickerKeyboard() {

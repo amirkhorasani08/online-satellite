@@ -26,6 +26,7 @@ const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : 
 // the init data (as Telegram's own Serverless.call does) so the bot can
 // verify who asked and post the file to that user's chat only.
 const IN_TELEGRAM = !!(tg && tg.initData);
+window.__osBoot = true;
 if (tg) { try { tg.ready(); tg.expand(); } catch (e) { /* plain browser */ } }
 // Device platform ('android', 'ios', ...), used for the VLC deep
 // link format. The no-CORS visibility filter no longer keys off the

@@ -1,6 +1,7 @@
 name = "online-sat-rec"
 main = "worker.js"
 compatibility_date = "2026-12-01"
-workers_dev = true
-# Forwards POST /api/sendRecording from the Mini App (GitHub Pages) to
-# the bot's Telegram Serverless endpoint. No secrets, no bindings.
+
+[[kv_namespaces]]
+binding = "FILES"
+id = "48228c51209143338d73b8a1974cd942"

@@ -3300,9 +3300,9 @@ video.addEventListener('playing', () => {
 // is released after the live delay measured at record start
 // (liveSyncPosition / seekable end minus currentTime).
 const REC_MIME_CANDIDATES = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
-// Inside Telegram each part is sent through the bot; the bot runtime
-// fails on uploads above ~8-10 MB, so parts are kept to about 6 MB there.
-const REC_PART_MAX_BYTES = (IN_TELEGRAM && !(window.MahvarehAndroid && typeof window.MahvarehAndroid.begin === 'function')) ? 6 * 1024 * 1024 : 250 * 1024 * 1024;
+// Inside Telegram each part is sent to the user's chat through the bot,
+// which must finish within a few seconds, so parts are kept to 8 MB there.
+const REC_PART_MAX_BYTES = (IN_TELEGRAM && !(window.MahvarehAndroid && typeof window.MahvarehAndroid.begin === 'function')) ? 8 * 1024 * 1024 : 250 * 1024 * 1024;
 const REC_PART_MAX_MS = 15 * 60 * 1000;
 const REC_TIMESLICE_MS = 5000;
 let recRecorder = null;
@@ -3534,28 +3534,23 @@ function recBlobToBase64(blob) {
   });
 }
 let recSendQueue = Promise.resolve();
-// The bot's server fails on one large request, so each part goes up in
-// pieces of up to 1 MB (endpoint recChunk); the last piece queues the
-// bot to join them and send the file to the user's chat.
-const REC_PIECE_BYTES = 1024 * 1024;
+// Each part goes to the recording relay (rec-relay/, a Cloudflare
+// Worker) as raw bytes with the Telegram init data; the relay holds it
+// for a moment and has the bot post it in the user's own chat.
 function recSendToChat(blob, name) {
   recSendQueue = recSendQueue.then(() => {
     const mb = (blob.size / 1048576).toFixed(1);
-    const total = Math.max(1, Math.ceil(blob.size / REC_PIECE_BYTES));
-    const uploadId = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
-    const mime = blob.type || 'video/mp4';
-    const sendPiece = (i, attempt) => {
-      try { setStatus(S('recSending') + ' (' + mb + ' MB, ' + Math.round((i / total) * 100) + '%)'); } catch (e) { /* ignore */ }
-      const piece = blob.slice(i * REC_PIECE_BYTES, Math.min(blob.size, (i + 1) * REC_PIECE_BYTES));
+    const attempt = (n) => {
+      try { setStatus(S('recSending') + ' (' + mb + ' MB)'); } catch (e) { /* ignore */ }
       const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = ctl ? setTimeout(() => ctl.abort(), 90 * 1000) : null;
-      return recBlobToBase64(piece).then((data) => fetch(REC_RELAY + '/api/recChunk', {
+      const timer = ctl ? setTimeout(() => ctl.abort(), 3 * 60 * 1000) : null;
+      return fetch(REC_RELAY + '/api/upload', {
         method: 'POST',
-        headers: { Authorization: 'TMA ' + btoa(tg.initData), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ uploadId, idx: i, total, name, mime, data }),
+        headers: { Authorization: 'TMA ' + btoa(tg.initData), 'Content-Type': blob.type || 'video/mp4', 'X-Name': encodeURIComponent(name) },
+        body: blob,
         credentials: 'omit',
         signal: ctl ? ctl.signal : undefined,
-      })).then((res) => res.text().then((t) => {
+      }).then((res) => res.text().then((t) => {
         let j = null; try { j = JSON.parse(t); } catch (e) { /* not json */ }
         if (!res.ok || !j || j.ok === false) {
           const err = new Error('HTTP ' + res.status + ' ' + ((j && (j.description || j.error_type)) || t || '').slice(0, 80));
@@ -3563,13 +3558,11 @@ function recSendToChat(blob, name) {
           throw err;
         }
       })).catch((err) => {
-        if (attempt < 2 && (err.retry || err.name === 'AbortError' || err instanceof TypeError)) return sendPiece(i, attempt + 1);
+        if (n < 1 && (err.retry || err instanceof TypeError)) return attempt(n + 1);
         throw err;
       }).finally(() => { if (timer) clearTimeout(timer); });
     };
-    let chain = Promise.resolve();
-    for (let i = 0; i < total; i++) chain = chain.then(() => sendPiece(i, 0));
-    return chain.then(() => { try { setStatus(S('recSentChat')); } catch (e) { /* ignore */ } });
+    return attempt(0).then(() => { try { setStatus(S('recSentChat')); } catch (e) { /* ignore */ } });
   }).catch((err) => { try { setStatus(S('recSendFail') + ' [' + recErrText(err) + ']', true); } catch (e) { /* ignore */ } });
 }
 function recErrText(err) { return String((err && (err.name === 'AbortError' ? 'timeout' : err.message)) || err).slice(0, 100); }

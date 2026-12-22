@@ -138,11 +138,8 @@ export const supportMap = table('support_map', {
   createdAt: integer('created_at').default(sql`(unixepoch())`),
 });
 
-// Mini App recordings sent to the user's chat (2026-12-22). The Mini App
-// uploads each recording part in small pieces (a large single request
-// fails on the platform); the last piece queues tasks/sendRecordingTask,
-// which joins the pieces, sends the file to the user and deletes them.
-// Rows live for minutes; stale ones are swept on the next upload.
+// Unused since 2026-12-22 (recordings now go through rec-relay and
+// endpoints/sendRecordingUrl); kept so no destructive migration is needed.
 export const recChunks = table('rec_chunks', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   uploadId: text('upload_id').notNull(),

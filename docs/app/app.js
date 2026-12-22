@@ -3300,9 +3300,9 @@ video.addEventListener('playing', () => {
 // is released after the live delay measured at record start
 // (liveSyncPosition / seekable end minus currentTime).
 const REC_MIME_CANDIDATES = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
-// Inside Telegram each part is sent through the bot (Bot API upload cap
-// 50 MB, base64 adds a third), so parts are kept to 18 MB there.
-const REC_PART_MAX_BYTES = (IN_TELEGRAM && !(window.MahvarehAndroid && typeof window.MahvarehAndroid.begin === 'function')) ? 18 * 1024 * 1024 : 250 * 1024 * 1024;
+// Inside Telegram each part is sent through the bot; the bot runtime
+// fails on uploads above ~8 MB, so parts are kept to 6 MB there.
+const REC_PART_MAX_BYTES = (IN_TELEGRAM && !(window.MahvarehAndroid && typeof window.MahvarehAndroid.begin === 'function')) ? 6 * 1024 * 1024 : 250 * 1024 * 1024;
 const REC_PART_MAX_MS = 15 * 60 * 1000;
 const REC_TIMESLICE_MS = 5000;
 let recRecorder = null;

@@ -8,7 +8,7 @@ import { api, InputFile, EndpointError } from 'sdk';
 //   { name: string, mime: string, data: base64 string }
 // Only the verified caller (ctx.initData.user) ever receives it; the
 // file is not stored anywhere on the server.
-const MAX_BYTES = 49 * 1024 * 1024; // Bot API upload cap is 50 MB
+const MAX_BYTES = 8 * 1024 * 1024; // the runtime fails on Bot API uploads above ~8-10 MB (tested 2026-12-22)
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const LOOKUP = new Uint8Array(256);

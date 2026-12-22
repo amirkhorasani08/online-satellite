@@ -79,12 +79,18 @@ export default {
     const fileUrl = url.origin + '/f/' + id + '/' + encodeURIComponent(name);
     let res, text;
     try {
-      res = await fetch(TGCLOUD + '/api/sendRecordingUrl', {
-        method: 'POST',
-        headers: { Authorization: auth, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: fileUrl, name, mime, bytes: body.byteLength }),
-      });
-      text = await res.text();
+      // The bot's run is stopped after a few seconds; if Telegram was
+      // slow to fetch the file, try once more (the file is still here).
+      for (let attempt = 0; attempt < 2; attempt++) {
+        res = await fetch(TGCLOUD + '/api/sendRecordingUrl', {
+          method: 'POST',
+          headers: { Authorization: auth, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: fileUrl, name, mime, bytes: body.byteLength }),
+        });
+        text = await res.text();
+        if (res.status < 500) break;
+        console.log('sendRecordingUrl failed', res.status, text.slice(0, 200));
+      }
     } finally {
       await env.FILES.delete(id);
     }

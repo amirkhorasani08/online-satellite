@@ -3301,8 +3301,9 @@ video.addEventListener('playing', () => {
 // (liveSyncPosition / seekable end minus currentTime).
 const REC_MIME_CANDIDATES = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
 // Inside Telegram each part is sent to the user's chat through the bot,
-// which must finish within a few seconds, so parts are kept to 8 MB there.
-const REC_PART_MAX_BYTES = (IN_TELEGRAM && !(window.MahvarehAndroid && typeof window.MahvarehAndroid.begin === 'function')) ? 8 * 1024 * 1024 : 250 * 1024 * 1024;
+// which must finish within a few seconds, so parts are kept to about
+// 5 MB there (a part can run a few MB over while a segment is added).
+const REC_PART_MAX_BYTES = (IN_TELEGRAM && !(window.MahvarehAndroid && typeof window.MahvarehAndroid.begin === 'function')) ? 5 * 1024 * 1024 : 250 * 1024 * 1024;
 const REC_PART_MAX_MS = 15 * 60 * 1000;
 const REC_TIMESLICE_MS = 5000;
 let recRecorder = null;

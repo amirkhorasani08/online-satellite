@@ -55,7 +55,14 @@ export default async function (input, ctx) {
   const caption = '🎬 ' + name;
   try {
     if (mime === 'video/mp4') {
-      await api.sendVideo({ chat_id: user.id, video: file, caption, supports_streaming: true });
+      try {
+        await api.sendVideo({ chat_id: user.id, video: file, caption, supports_streaming: true });
+      } catch (e) {
+        // Telegram sometimes refuses a browser-made MP4 as a video;
+        // the same bytes always go through as a plain file.
+        console.warn('sendVideo refused, sending as file', e && (e.description || e.message));
+        await api.sendDocument({ chat_id: user.id, document: new InputFile(bytes, name, { type: mime }), caption });
+      }
     } else {
       await api.sendDocument({ chat_id: user.id, document: file, caption });
     }

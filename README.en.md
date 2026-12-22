@@ -66,6 +66,7 @@ luna-send-pub -i 'luna://com.webos.appInstallService/dev/install' '{"id":"com.ar
 - 🇮🇷 Dedicated Persian-language and radio categories
 - 🎨 5 themes: Neon Glass, Classic Red, Ocean, Night Gold, Light — with a theme switch in the app, web app and TV version
 - ⏺️ Record shows to MP4 and save them to your phone gallery
+- 🤖 Recording in the Telegram bot: when you stop, the bot sends the video to your own chat so you can save it to your gallery from there (long recordings arrive in parts). It goes only to you and is never stored on a server.
 - ⭐ Favorites, search across all channels, HD quality
 - 📺 TV version with full remote control: play/pause, full screen, media keys
 - 🌍 5 interface languages: Persian, English, Arabic, Russian, Chinese

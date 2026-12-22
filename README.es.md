@@ -66,6 +66,7 @@ luna-send-pub -i 'luna://com.webos.appInstallService/dev/install' '{"id":"com.ar
 - 📻 Categoría de radio y canales en español
 - 🎨 5 temas: Neón cristal, Rojo clásico, Océano, Oro nocturno, Claro — con botón para cambiar de tema en la app, la web y la versión TV
 - ⏺️ Graba programas en MP4 y guárdalos en la galería del móvil
+- 🤖 Grabar en el bot de Telegram: al detener, el bot te envía el vídeo a tu propio chat para guardarlo en la galería desde allí (las grabaciones largas llegan en partes). Solo te llega a ti y nunca se guarda en un servidor.
 - ⭐ Favoritos, búsqueda en todos los canales, calidad HD
 - 📺 Versión TV con control remoto completo: reproducir/pausar, pantalla completa, teclas multimedia
 - 🌍 5 idiomas de interfaz: persa, inglés, árabe, ruso, chino

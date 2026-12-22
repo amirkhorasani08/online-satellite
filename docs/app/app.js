@@ -22,8 +22,9 @@ const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : 
 // the SDK object exists but initData is '' (and CloudStorage is dead).
 // NOTE: initData is used here ONLY as a boolean "are we inside
 // Telegram" flag, to decide whether to try CloudStorage for favorites.
-// It is never read, sent, or used for auth — the app makes no backend
-// calls and sends no auth headers anywhere.
+// The one exception: a finished recording inside Telegram is sent with
+// the init data (as Telegram's own Serverless.call does) so the bot can
+// verify who asked and post the file to that user's chat only.
 const IN_TELEGRAM = !!(tg && tg.initData);
 if (tg) { try { tg.ready(); tg.expand(); } catch (e) { /* plain browser */ } }
 // Device platform ('android', 'ios', ...), used for the VLC deep
@@ -142,6 +143,9 @@ const I18N = {
     recStop: 'توقف ضبط',
     recRecording: 'در حال ضبط',
     recSaved: 'ضبط ذخیره شد.',
+    recSending: 'دارم ضبط رو تو چت ربات برات می‌فرستم…',
+    recSentChat: 'ضبط تو چت ربات فرستاده شد؛ از اونجا ذخیره‌اش کن.',
+    recSendFail: 'فرستادن ضبط به چت ربات ممکن نشد.',
     recFail: 'ضبط ممکن نشد — این مرورگر یا این شبکه ضبط رو پشتیبانی نمی‌کنه.',
     recNotSupported: 'ضبط تو این مرورگر پشتیبانی نمی‌شه.',
     recNoChannel: 'اول یه شبکه رو پخش کن، بعد ضبط رو بزن.',
@@ -229,6 +233,9 @@ const I18N = {
     recStop: 'Stop recording',
     recRecording: 'Recording',
     recSaved: 'Recording saved.',
+    recSending: 'Sending the recording to your bot chat…',
+    recSentChat: 'Recording sent to your bot chat — save it from there.',
+    recSendFail: 'Could not send the recording to your bot chat.',
     recFail: 'Recording failed — this browser or channel does not support recording.',
     recNotSupported: 'Recording is not supported in this browser.',
     recNoChannel: 'Play a channel first, then tap Record.',
@@ -316,6 +323,9 @@ const I18N = {
     recStop: '停止录制',
     recRecording: '正在录制',
     recSaved: '录制已保存。',
+    recSending: '正在把录像发送到机器人聊天…',
+    recSentChat: '录像已发送到机器人聊天，请在那里保存。',
+    recSendFail: '无法把录像发送到机器人聊天。',
     recFail: '无法录制——此浏览器或频道不支持录制。',
     recNotSupported: '此浏览器不支持录制。',
     recNoChannel: '请先播放一个频道，再点击录制。',
@@ -403,6 +413,9 @@ const I18N = {
     recStop: 'إيقاف التسجيل',
     recRecording: 'جارٍ التسجيل',
     recSaved: 'تم حفظ التسجيل.',
+    recSending: 'جارٍ إرسال التسجيل إلى محادثة البوت…',
+    recSentChat: 'أُرسل التسجيل إلى محادثة البوت؛ احفظه من هناك.',
+    recSendFail: 'تعذّر إرسال التسجيل إلى محادثة البوت.',
     recFail: 'تعذّر التسجيل — هذا المتصفح أو هذه القناة لا يدعم التسجيل.',
     recNotSupported: 'التسجيل غير مدعوم في هذا المتصفح.',
     recNoChannel: 'شغّل قناة أولاً، ثم اضغط «تسجيل».',
@@ -490,6 +503,9 @@ const I18N = {
     recStop: 'Остановить запись',
     recRecording: 'Идёт запись',
     recSaved: 'Запись сохранена.',
+    recSending: 'Отправляю запись в чат бота…',
+    recSentChat: 'Запись отправлена в чат бота — сохраните её оттуда.',
+    recSendFail: 'Не удалось отправить запись в чат бота.',
     recFail: 'Запись не удалась — этот браузер или канал не поддерживает запись.',
     recNotSupported: 'Запись не поддерживается в этом браузере.',
     recNoChannel: 'Сначала запустите канал, затем нажмите «Запись».',
@@ -3283,7 +3299,9 @@ video.addEventListener('playing', () => {
 // is released after the live delay measured at record start
 // (liveSyncPosition / seekable end minus currentTime).
 const REC_MIME_CANDIDATES = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
-const REC_PART_MAX_BYTES = 250 * 1024 * 1024;
+// Inside Telegram each part is sent through the bot (Bot API upload cap
+// 50 MB, base64 adds a third), so parts are kept to 18 MB there.
+const REC_PART_MAX_BYTES = (IN_TELEGRAM && !(window.MahvarehAndroid && typeof window.MahvarehAndroid.begin === 'function')) ? 18 * 1024 * 1024 : 250 * 1024 * 1024;
 const REC_PART_MAX_MS = 15 * 60 * 1000;
 const REC_TIMESLICE_MS = 5000;
 let recRecorder = null;
@@ -3501,7 +3519,36 @@ function recSaveViaAndroid(blob, name) {
   };
   return next().catch((e) => { try { br.abort(id); } catch (e2) { /* ignore */ } throw e; });
 }
+// Telegram Mini App: the in-app browser silently ignores <a download>,
+// so the finished part goes to the bot instead, which posts it back to
+// the user's own chat (rec-relay/ Worker -> tgcloud sendRecording).
+const REC_RELAY = 'https://online-sat-rec.5s45ut8udt.workers.dev';
+const REC_TO_CHAT = IN_TELEGRAM && !(window.MahvarehAndroid && typeof window.MahvarehAndroid.begin === 'function');
+function recBlobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => { const s = String(r.result || ''); resolve(s.slice(s.indexOf(',') + 1)); };
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(blob);
+  });
+}
+let recSendQueue = Promise.resolve();
+function recSendToChat(blob, name) {
+  recSendQueue = recSendQueue.then(() => {
+    try { setStatus(S('recSending')); } catch (e) { /* ignore */ }
+    return recBlobToBase64(blob).then((data) => fetch(REC_RELAY + '/api/sendRecording', {
+      method: 'POST',
+      headers: { Authorization: 'TMA ' + btoa(tg.initData), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, mime: blob.type || 'video/mp4', data }),
+      credentials: 'omit',
+    })).then((res) => res.json().catch(() => ({})).then((j) => {
+      if (!res.ok || !j || j.ok === false) throw new Error('send failed');
+      try { setStatus(S('recSentChat')); } catch (e) { /* ignore */ }
+    }));
+  }).catch(() => { try { setStatus(S('recSendFail'), true); } catch (e) { /* ignore */ } });
+}
 function recSaveBlob(blob, name) {
+  if (REC_TO_CHAT) { recSendToChat(blob, name); return; }
   if (window.MahvarehAndroid && typeof window.MahvarehAndroid.begin === 'function') {
     recSaveViaAndroid(blob, name).catch(() => { try { setStatus(S('recFail'), true); } catch (e) { /* ignore */ } });
     return;
@@ -3560,7 +3607,7 @@ function recFinishStop() {
   recStopReason = '';
   updateRecBtn();
   if (reason === 'change') setStatus(S('recStoppedNewChannel'));
-  else if (reason === 'stop') setStatus(S('recSaved'));
+  else if (reason === 'stop') { if (!REC_TO_CHAT) setStatus(S('recSaved')); }
   else if (reason === 'error') setStatus(S('recFail'), true);
 }
 function recSegAddChunk(chunk) {
@@ -3620,7 +3667,7 @@ function recStopSegment(reason) {
   recChannel = null;
   updateRecBtn();
   if (reason === 'change') setStatus(S('recStoppedNewChannel'));
-  else if (reason === 'stop') setStatus(S('recSaved'));
+  else if (reason === 'stop') { if (!REC_TO_CHAT) setStatus(S('recSaved')); }
   else if (reason === 'error') setStatus(S('recFail'), true);
 }
 function stopRecording(reason) {

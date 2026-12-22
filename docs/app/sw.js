@@ -3,7 +3,7 @@
 // can be installed. Playlists and video streams are NEVER cached —
 // they are live network data, and analytics (/event) always goes to
 // the network.
-const CACHE = 'os-v50-pin';
+const CACHE = 'os-v51-direct';
 // NOTE: subtitles-worker.js and the Whisper model are deliberately
 // NOT precached — live subtitles load lazily on first tap only.
 const SHELL = [

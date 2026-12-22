@@ -3537,16 +3537,23 @@ let recSendQueue = Promise.resolve();
 function recSendToChat(blob, name) {
   recSendQueue = recSendQueue.then(() => {
     try { setStatus(S('recSending')); } catch (e) { /* ignore */ }
+    const mb = (blob.size / 1048576).toFixed(1);
+    try { setStatus(S('recSending') + ' (' + mb + ' MB)'); } catch (e) { /* ignore */ }
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => ctl.abort(), 5 * 60 * 1000) : null;
     return recBlobToBase64(blob).then((data) => fetch(REC_RELAY + '/api/sendRecording', {
       method: 'POST',
       headers: { Authorization: 'TMA ' + btoa(tg.initData), 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, mime: blob.type || 'video/mp4', data }),
       credentials: 'omit',
-    })).then((res) => res.json().catch(() => ({})).then((j) => {
-      if (!res.ok || !j || j.ok === false) throw new Error('send failed');
+      signal: ctl ? ctl.signal : undefined,
+    })).then((res) => res.text().then((t) => {
+      let j = null; try { j = JSON.parse(t); } catch (e) { /* not json */ }
+      if (!res.ok || !j || j.ok === false) throw new Error('HTTP ' + res.status + ' ' + ((j && (j.description || j.error_type)) || t || '').slice(0, 80));
       try { setStatus(S('recSentChat')); } catch (e) { /* ignore */ }
-    }));
-  }).catch(() => { try { setStatus(S('recSendFail'), true); } catch (e) { /* ignore */ } });
+    })).finally(() => { if (timer) clearTimeout(timer); });
+  }).catch((err) => { try { setStatus(S('recSendFail') + ' [' + mbSafe(err) + ']', true); } catch (e) { /* ignore */ } });
+  function mbSafe(err) { return String((err && (err.name === 'AbortError' ? 'timeout' : err.message)) || err).slice(0, 100); }
 }
 function recSaveBlob(blob, name) {
   if (REC_TO_CHAT) { recSendToChat(blob, name); return; }

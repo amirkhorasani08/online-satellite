@@ -33,7 +33,7 @@ export default {
     if (url.pathname !== '/api/sendRecording' || request.method !== 'POST') {
       return new Response('Not found', { status: 404, headers: cors(origin) });
     }
-    if (!ALLOWED_ORIGINS.includes(origin)) return new Response('Forbidden', { status: 403 });
+    if (!ALLOWED_ORIGINS.includes(origin)) return new Response(JSON.stringify({ ok: false, description: 'origin not allowed: ' + origin }), { status: 403, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' } });
     const auth = request.headers.get('Authorization') || '';
     if (!auth.startsWith('TMA ')) return new Response('Unauthorized', { status: 401, headers: cors(origin) });
     const upstream = await fetch(TARGET, {

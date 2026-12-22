@@ -362,6 +362,9 @@ export function t(key, lang) {
 // Fork: the Mini App is served from this fork's GitHub Pages (same
 // files as dist/; Pages loads in Iran where tgcloud.ai often does not).
 export const MINI_APP_URL = 'https://amirkhorasani08.github.io/online-satellite/app/';
+// Bumped with app.js ?v= so the Open button's URL changes on each
+// release and Telegram's WebView can't serve a stale cached page.
+export const MINI_APP_VERSION = '42';
 
 // The language picker: one button per language, in its own name.
 export function languagePickerKeyboard() {
@@ -381,7 +384,7 @@ export function languagePickerKeyboard() {
 export function welcomeKeyboard(lang) {
   return {
     inline_keyboard: [
-      [{ text: t('openApp', lang), web_app: { url: MINI_APP_URL + '?lang=' + encodeURIComponent(lang) } }],
+      [{ text: t('openApp', lang), web_app: { url: MINI_APP_URL + '?lang=' + encodeURIComponent(lang) + '&v=' + MINI_APP_VERSION } }],
       [{ text: t('langButton', lang), callback_data: 'lang:pick' }],
     ],
   };

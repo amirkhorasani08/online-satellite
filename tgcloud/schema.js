@@ -1,4 +1,4 @@
-import { table, integer, text, index, sql } from 'sdk/db';
+import { table, integer, text, blob, index, sql } from 'sdk/db';
 
 // Watch Satellite TV — IPTV Mini App on Telegram Serverless.
 // Users are registered on /start and on first Mini App open (register
@@ -137,3 +137,20 @@ export const supportMap = table('support_map', {
   userId: integer('user_id').notNull(),
   createdAt: integer('created_at').default(sql`(unixepoch())`),
 });
+
+// Mini App recordings sent to the user's chat (2026-12-22). The Mini App
+// uploads each recording part in small pieces (a large single request
+// fails on the platform); the last piece queues tasks/sendRecordingTask,
+// which joins the pieces, sends the file to the user and deletes them.
+// Rows live for minutes; stale ones are swept on the next upload.
+export const recChunks = table('rec_chunks', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  uploadId: text('upload_id').notNull(),
+  userId: integer('user_id').notNull(),
+  idx: integer('idx').notNull(),
+  data: blob('data').notNull(),
+  createdAt: integer('created_at').default(sql`(unixepoch())`),
+}, (t) => ({
+  byUpload: index('rec_chunks_upload_idx').on(t.uploadId, t.idx),
+  byCreated: index('rec_chunks_created_idx').on(t.createdAt),
+}));

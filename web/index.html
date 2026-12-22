@@ -23,6 +23,21 @@
        and jsdelivr are filtered in Iran — a blocked render-blocking
        script in <head> stalls the whole Mini App. -->
   <script src="telegram-web-app.js"></script>
+  <script>
+    // Tell Telegram the page is up right away, so its loading screen never
+    // hangs while the larger scripts below download; show any startup
+    // error on screen instead of a blank page.
+    try { window.Telegram && Telegram.WebApp && Telegram.WebApp.ready(); } catch (e) {}
+    window.addEventListener('error', function (e) {
+      try {
+        var d = document.getElementById('boot-error') || document.createElement('div');
+        d.id = 'boot-error';
+        d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#400;color:#fff;font:12px monospace;padding:8px;border-radius:8px;direction:ltr;white-space:pre-wrap';
+        d.textContent = 'Error: ' + (e.message || e) + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '');
+        (document.body || document.documentElement).appendChild(d);
+      } catch (x) {}
+    });
+  </script>
   <script src="hls.min.js"></script>
   <script src="data.js?v=39"></script>
   <link rel="stylesheet" href="styles.css?v=39">

@@ -15,6 +15,14 @@ const LOOKUP = new Uint8Array(256);
 for (let i = 0; i < B64.length; i++) LOOKUP[B64.charCodeAt(i)] = i;
 
 function decodeBase64(s) {
+  if (typeof atob === 'function') {
+    try {
+      const bin = atob(s);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    } catch (e) { /* fall back to the manual decoder */ }
+  }
   s = s.replace(/[^A-Za-z0-9+/]/g, '');
   const len = s.length;
   const out = new Uint8Array(Math.floor((len * 3) / 4));
@@ -45,10 +53,15 @@ export default async function (input, ctx) {
     ? input.mime.split(';')[0] : 'video/mp4';
   const file = new InputFile(bytes, name, { type: mime });
   const caption = '🎬 ' + name;
-  if (mime === 'video/mp4') {
-    await api.sendVideo({ chat_id: user.id, video: file, caption, supports_streaming: true });
-  } else {
-    await api.sendDocument({ chat_id: user.id, document: file, caption });
+  try {
+    if (mime === 'video/mp4') {
+      await api.sendVideo({ chat_id: user.id, video: file, caption, supports_streaming: true });
+    } else {
+      await api.sendDocument({ chat_id: user.id, document: file, caption });
+    }
+  } catch (e) {
+    console.error('sendRecording failed', bytes.length, e && (e.description || e.message));
+    throw new EndpointError('Telegram: ' + String((e && (e.description || e.message)) || e).slice(0, 150), { code: 'SEND_FAILED', bytes: bytes.length });
   }
   return { ok: true, bytes: bytes.length };
 }
